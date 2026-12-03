@@ -29,11 +29,28 @@ package object ReconstCadenas {
     val primera = Seq.fill(n)(alfabeto.head)
     buscar(primera)
   }
-  /*
+  
   def reconstruirCadenaMejorado(n:Int, o:Oraculo):Seq[Char] ={
-    //Usa la propiedad si s=s1++s2 entonces s1 y s2 son subcadenas de s
-  }
+    def extender(sc: Seq[Seq[Char]]): Seq[Seq[Char]] = {
+      sc.flatMap { seq =>
+        alfabeto.map { c => 
+          seq :+ c
+        }
+      }.filter(o)
+    }
 
+    def construir(k: Int, sc: Seq[Seq[Char]]): Seq[Char] = {
+      if (k == n){
+        sc.head
+      }else {
+        val siguienteSC = extender(sc)
+        construir(k + 1, siguienteSC)
+      }
+    }
+
+    construir(0, Seq(Seq.empty[Char]))
+  }
+  /*
   def reconstruirCadenaTurbo(n:Int, o:Oraculo):Seq[Char] ={
     //recibe la longitud de la secuencia (n, potencia de 2)
   }
