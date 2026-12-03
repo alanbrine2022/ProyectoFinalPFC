@@ -1,439 +1,418 @@
-# Solución ingenua: Reconstrucción de cadenas
+# Reconstrucción de cadenas: Solución ingenua y solución mejorada
 
-## 1. Descripción general
+## 1. Introducción
 
-La función `reconstruirCadenaIngenuo` tiene como objetivo reconstruir una cadena desconocida utilizando un oráculo.
+El proyecto implementa diferentes estrategias para reconstruir una cadena de caracteres desconocida mediante consultas a un oráculo.
 
-Recibe dos parámetros:
+El objetivo es encontrar una secuencia de longitud `n` que satisfaga las condiciones establecidas por el oráculo.
 
-- `n: Int`: longitud de la cadena original que se desea reconstruir.
-- `o: Oraculo`: permite comprobar si una cadena candidata corresponde a la cadena original.
+Actualmente se implementan dos estrategias:
 
-La estrategia consiste en generar todas las cadenas posibles de longitud `n`, utilizando los caracteres del alfabeto, y consultar al oráculo hasta encontrar la solución.
+- **Solución ingenua:** genera candidatos en orden y los comprueba individualmente.
+- **Solución mejorada:** genera múltiples candidatos simultáneamente y descarta aquellos que no cumplen con el oráculo.
 
-A diferencia de una búsqueda que genera todas las posibilidades previamente, esta implementación genera los candidatos uno por uno y se detiene inmediatamente cuando el oráculo reconoce la cadena correcta.
+Ambas utilizan programación funcional, recursión y colecciones inmutables.
 
-Es una solución basada en búsqueda exhaustiva, ya que no utiliza propiedades de las subcadenas para reducir el espacio de búsqueda.
+---
 
-## 2. Estructuras de datos utilizadas
+# 2. Solución ingenua
 
-### 2.1. Seq[Char]
+## 2.1. Descripción
 
-Es la estructura utilizada para representar las cadenas candidatas.
+La solución ingenua genera todas las cadenas posibles de longitud `n`, siguiendo el orden del alfabeto.
 
-La variable `actual` contiene la secuencia de caracteres que se está comprobando.
+Cada candidato se consulta individualmente con el oráculo. Si no corresponde a la cadena original, se genera el siguiente candidato.
 
-Por ejemplo:
+El proceso termina cuando se encuentra una coincidencia.
 
-```scala
-val actual = Seq('a', 'b')
-```
+## 2.2. Estructuras de datos
 
-Representa la cadena `"ab"`.
+- `Seq[Char]`: representa una cadena candidata.
+- `Option[Seq[Char]]`: representa si existe una siguiente combinación.
+- `alfabeto`: secuencia de caracteres permitidos.
 
-Se utiliza una secuencia inmutable, por lo que las operaciones producen nuevas secuencias en lugar de modificar directamente las existentes.
+## 2.3. Funciones auxiliares
 
-### 2.2. Alfabeto
+### siguiente
 
-Es una secuencia de caracteres que contiene todos los símbolos permitidos para construir las cadenas.
+Calcula la siguiente combinación posible siguiendo el orden del alfabeto.
 
-Se utiliza para determinar qué carácter debe aparecer en cada posición y establecer el orden en el que se generan las posibilidades.
+Su comportamiento es equivalente al de un contador numérico de base `k`, donde `k` representa la cantidad de caracteres disponibles.
 
-### 2.3. Option[Seq[Char]]
+Cuando el último carácter alcanza el final del alfabeto, se reinicia y se incrementa la posición anterior.
 
-La función auxiliar `siguiente` utiliza `Option` para representar si existe una cadena candidata posterior.
+### buscar
 
-Tiene dos resultados posibles:
+Consulta al oráculo utilizando la cadena candidata actual.
 
-- `Some(secuencia)`: existe una siguiente cadena.
-- `None`: ya se alcanzó la última combinación posible.
+- Si el oráculo devuelve `true`, retorna inmediatamente la cadena.
+- Si devuelve `false`, genera la siguiente combinación y continúa la búsqueda.
+- Si se agotan las combinaciones, lanza una excepción.
 
-Esto permite controlar el final de la búsqueda sin utilizar un contador externo.
+## 2.4. Complejidad
 
-## 3. Funcionamiento del algoritmo
-
-La implementación utiliza dos funciones auxiliares:
-
-- `siguiente`: genera la siguiente cadena candidata.
-- `buscar`: consulta al oráculo y continúa la búsqueda cuando es necesario.
-
-### 3.1. Función siguiente
-
-```scala
-def siguiente(seq: Seq[Char]): Option[Seq[Char]] = {
-  if(seq.isEmpty) None
-  else {
-    val ultima = seq.last
-    val resto = seq.init
-
-    val idx = alfabeto.indexOf(ultima)
-
-    if(idx < alfabeto.length - 1) {
-      Some(resto :+ alfabeto(idx + 1))
-    } else {
-      siguiente(resto).map(_ :+ alfabeto.head)
-    }
-  }
-}
-```
-
-Esta función calcula la siguiente combinación posible siguiendo el orden del alfabeto.
-
-Para comprenderla, podemos imaginar que cada carácter representa un dígito de un sistema numérico.
-
-Por ejemplo, con el alfabeto:
-
-```scala
-Seq('a', 'b', 'c')
-```
-
-Podemos establecer la siguiente equivalencia:
-
-| Carácter | Valor |
-|---|---:|
-| a | 0 |
-| b | 1 |
-| c | 2 |
-
-Por lo tanto, las cadenas de longitud dos representan los siguientes valores:
-
-| Cadena | Valor |
-|---|---:|
-| aa | 0 |
-| ab | 1 |
-| ac | 2 |
-| ba | 3 |
-| bb | 4 |
-| bc | 5 |
-| ca | 6 |
-| cb | 7 |
-| cc | 8 |
-
-La función `siguiente` implementa este comportamiento sin convertir las cadenas a números.
-
-**Paso 1. Comprobar si la secuencia está vacía.**
-
-```scala
-if(seq.isEmpty) None
-```
-
-Si no existen caracteres, no hay una siguiente combinación que generar.
-
-**Paso 2. Separar el último carácter del resto de la secuencia.**
-
-```scala
-val ultima = seq.last
-val resto = seq.init
-```
-
-Por ejemplo, si tenemos:
-
-```scala
-Seq('a', 'b', 'c')
-```
-
-Obtenemos:
-
-- `ultima`: `'c'`
-- `resto`: `Seq('a', 'b')`
-
-**Paso 3. Encontrar la posición del último carácter.**
-
-```scala
-val idx = alfabeto.indexOf(ultima)
-```
-
-Se obtiene la posición del carácter dentro del alfabeto.
-
-Si el alfabeto es `a, b, c`, entonces:
-
-- `a` tiene índice 0.
-- `b` tiene índice 1.
-- `c` tiene índice 2.
-
-**Paso 4. Incrementar el último carácter.**
-
-```scala
-if(idx < alfabeto.length - 1) {
-  Some(resto :+ alfabeto(idx + 1))
-}
-```
-
-Si todavía existen caracteres posteriores en el alfabeto, se reemplaza el último carácter por el siguiente.
-
-Ejemplo:
-
-```text
-ab -> ac
-```
-
-**Paso 5. Resolver el desbordamiento.**
-
-```scala
-else {
-  siguiente(resto).map(_ :+ alfabeto.head)
-}
-```
-
-Si el último carácter ya es el último del alfabeto, se debe reiniciar esa posición y avanzar la posición anterior.
-
-Ejemplo:
-
-```text
-ac -> ba
-```
-
-Primero se calcula la siguiente combinación del prefijo `a`, obteniendo `b`. Después se agrega el primer carácter del alfabeto, `a`.
-
-El resultado es `ba`.
-
-Este procedimiento se repite recursivamente cuando varias posiciones consecutivas alcanzan el último carácter del alfabeto.
-
-### 3.2. Función buscar
-
-```scala
-def buscar(actual: Seq[Char]): Seq[Char] = {
-  if(o(actual)) actual
-  else {
-    siguiente(actual) match {
-      case Some(sig) => buscar(sig)
-      case None => throw new Exception("No se encontro solucion")
-    }
-  }
-}
-```
-
-Esta función controla el proceso de reconstrucción.
-
-**Paso 1. Consultar al oráculo.**
-
-```scala
-if(o(actual)) actual
-```
-
-Se comprueba si la secuencia actual corresponde a la cadena original.
-
-Si el oráculo devuelve `true`, se devuelve inmediatamente la secuencia.
-
-Esto evita generar y comprobar candidatos innecesarios.
-
-**Paso 2. Generar la siguiente posibilidad.**
-
-```scala
-siguiente(actual) match {
-  case Some(sig) => buscar(sig)
-  case None => throw new Exception("No se encontro solucion")
-}
-```
-
-Si el oráculo devuelve `false`, se utiliza `siguiente` para obtener el próximo candidato.
-
-Si existe una siguiente combinación, se realiza una nueva llamada recursiva a `buscar`.
-
-Si no existe, significa que se agotaron todas las combinaciones posibles y se lanza una excepción.
-
-Este último caso funciona como una protección ante situaciones en las que no se encuentra una solución.
-
-### 3.3. Inicialización de la búsqueda
-
-```scala
-val primera = Seq.fill(n)(alfabeto.head)
-buscar(primera)
-```
-
-Se genera la primera cadena posible utilizando el primer carácter del alfabeto repetido `n` veces.
-
-Por ejemplo, si:
-
-- `n = 3`
-- Alfabeto = `{a, b, c}`
-
-La primera cadena será:
-
-```scala
-Seq('a', 'a', 'a')
-```
-
-A partir de ella comienza la búsqueda.
-
-## 4. Ejemplo completo de ejecución
-
-Supongamos las siguientes condiciones:
-
-- Alfabeto: `{a, b, c}`.
-- Longitud solicitada: `2`.
-- Cadena original: `ba`.
-
-La búsqueda comienza con:
-
-```scala
-Seq('a', 'a')
-```
-
-El algoritmo consulta al oráculo y continúa generando candidatos:
-
-| Iteración | Candidato | Oráculo |
-|---:|---|---|
-| 1 | aa | false |
-| 2 | ab | false |
-| 3 | ac | false |
-| 4 | ba | true |
-
-Cuando se comprueba `ba`, el oráculo devuelve `true`.
-
-La función retorna inmediatamente:
-
-```scala
-Seq('b', 'a')
-```
-
-No se generan las combinaciones posteriores:
-
-```text
-bb, bc, ca, cb, cc
-```
-
-Esto demuestra que la búsqueda se detiene tan pronto como encuentra una solución.
-
-## 5. Análisis del algoritmo
-
-### 5.1. Complejidad temporal
-
-Definimos:
+Sean:
 
 - `k`: cantidad de caracteres del alfabeto.
-- `n`: longitud de la cadena original.
+- `n`: longitud de la cadena.
 
-El número total de cadenas posibles es:
-
-\[
-k^n
-\]
-
-En el peor caso, la cadena original corresponde a la última combinación generada.
-
-Por tanto, se realizan hasta:
+El número máximo de candidatos es:
 
 \[
 k^n
 \]
 
-consultas al oráculo.
-
-La complejidad de la búsqueda, considerando cada consulta como una operación de costo constante y un costo acotado por cadena para avanzar al siguiente candidato, es:
+Considerando el costo de manipular secuencias de longitud `n`, la complejidad temporal del peor caso es:
 
 \[
 O(nk^n)
 \]
 
-Esta estimación contempla el costo de construir y manipular secuencias de longitud `n`. El costo exacto depende de la implementación concreta de `Seq` y de las operaciones utilizadas.
+La solución no almacena todas las combinaciones, sino que genera una por una.
 
-En el mejor caso, la primera cadena generada es la correcta y solamente se necesita una consulta al oráculo.
+---
 
-### 5.2. Complejidad espacial
+# 3. Solución mejorada
 
-El algoritmo almacena principalmente:
+## 3.1. Descripción
 
-- La cadena candidata actual.
-- Las secuencias temporales utilizadas por `siguiente`.
-- Los resultados intermedios de la operación recursiva.
+La solución mejorada utiliza una estrategia diferente.
 
-No almacena todas las combinaciones posibles.
+En lugar de generar una cadena candidata y comprobarla individualmente, mantiene una colección de posibles cadenas y las extiende simultáneamente.
 
-Por ello, su memoria auxiliar es considerablemente menor que la de la implementación anterior, que almacenaba los resultados de las diferentes ramas de búsqueda.
+Después de generar las nuevas posibilidades, utiliza el oráculo para descartar aquellas que no cumplen con sus condiciones.
 
-La recursión de `buscar` también depende de la cantidad de candidatos que se deban comprobar, aunque el compilador puede optimizar las llamadas recursivas en posición de cola.
+De esta manera, solamente las cadenas que continúan siendo válidas participan en la siguiente iteración.
 
-### 5.3. Condiciones de terminación
+La principal ventaja es que evita explorar combinaciones que ya pueden descartarse antes de alcanzar la longitud final.
 
-Existen dos situaciones:
+Esta estrategia depende de una propiedad fundamental del oráculo: debe poder determinar si una secuencia parcial todavía puede conducir a la solución.
 
-1. El oráculo reconoce la cadena actual y la función devuelve la solución.
-2. Se agotan todas las combinaciones posibles y `siguiente` devuelve `None`, provocando una excepción.
+## 3.2. Estructuras de datos
 
-Se presupone que:
+### Seq[Seq[Char]]
 
-- `n` es un entero no negativo.
-- El alfabeto no está vacío.
-- La cadena original tiene longitud `n`.
-- Todos sus caracteres pertenecen al alfabeto.
-- El oráculo reconoce la cadena original.
+Es la estructura principal de esta implementación.
 
-Bajo estas condiciones, la solución debe encontrarse antes de agotar las combinaciones.
+Representa una secuencia de cadenas candidatas.
 
-### 5.4. Limitaciones
+Por ejemplo:
 
-- Sigue siendo una búsqueda exhaustiva.
-- No reduce el espacio de búsqueda mediante propiedades de las subcadenas.
-- En el peor caso debe comprobar todas las combinaciones.
-- La generación ordenada de candidatos no evita el crecimiento exponencial.
-- El método utiliza una excepción como mecanismo de seguridad cuando no encuentra una solución.
+```scala
+val sc = Seq(
+  Seq('a'),
+  Seq('b'),
+  Seq('c')
+)
+```
 
-## 6. Conceptos de programación funcional utilizados
+Contiene tres candidatos independientes: `"a"`, `"b"` y `"c"`.
 
-| Concepto | Aplicación |
-|---|---|
-| Inmutabilidad | Se utilizan secuencias que no se modifican directamente. |
-| Recursión | `buscar` y `siguiente` se llaman a sí mismas. |
-| Funciones auxiliares | Separan la generación de candidatos de su comprobación. |
-| Pattern matching | Se utiliza `match` para distinguir `Some` y `None`. |
-| Option | Representa la existencia o ausencia de una siguiente combinación. |
-| Funciones de orden superior | `map` transforma el resultado recursivo de `siguiente`. |
+A diferencia de la solución ingenua, esta implementación necesita mantener varias posibilidades simultáneamente.
 
-## 7. Posibles preguntas de sustentación
+### Seq[Char]
 
-**¿Por qué se considera una solución ingenua?**
+Representa cada cadena individual que forma parte de la colección de candidatos.
 
-Porque genera las cadenas posibles de manera exhaustiva y consulta al oráculo sin aprovechar propiedades que permitan reducir las posibilidades.
+### Alfabeto
 
-**¿Qué diferencia existe respecto a la versión anterior?**
+Es la secuencia de caracteres permitidos para extender cada candidato.
 
-La versión anterior generaba las posibilidades mediante llamadas recursivas para cada carácter y almacenaba los resultados con `map`. La versión actual genera un único candidato a la vez mediante `siguiente` y detiene la búsqueda cuando encuentra la solución.
+### Colección de candidatos filtrados
 
-**¿Qué hace la función siguiente?**
+La variable `siguienteSC` almacena las nuevas posibilidades que han superado la comprobación del oráculo.
 
-Calcula la combinación posterior a una cadena siguiendo el orden del alfabeto.
+## 3.3. Función extender
 
-**¿Por qué se parece a un contador?**
+```scala
+def extender(sc: Seq[Seq[Char]]): Seq[Seq[Char]] = {
+  sc.flatMap { seq =>
+    alfabeto.map { c =>
+      seq :+ c
+    }
+  }.filter(o)
+}
+```
 
-Porque incrementa el último carácter disponible y, cuando este llega al final del alfabeto, lo reinicia y avanza la posición anterior. Es equivalente a realizar un incremento en un sistema numérico de base `k`.
+Esta función es la responsable de generar y filtrar los candidatos.
 
-**¿Para qué sirve Option?**
+Se compone de dos operaciones principales.
 
-Permite indicar si existe una siguiente combinación mediante `Some` o si se agotaron las posibilidades mediante `None`.
+### Generación mediante flatMap y map
 
-**¿Por qué se utiliza seq.init y seq.last?**
+```scala
+sc.flatMap { seq =>
+  alfabeto.map { c =>
+    seq :+ c
+  }
+}
+```
 
-Porque permiten separar el último carácter del resto de la secuencia para realizar el incremento correspondiente.
+Para cada cadena existente en `sc`, se agregan todos los caracteres del alfabeto.
 
-**¿Qué ocurre cuando el último carácter ya es el último del alfabeto?**
+Por ejemplo, si:
 
-Se llama recursivamente a `siguiente` sobre el resto de la secuencia y después se agrega el primer carácter del alfabeto.
+```scala
+sc = Seq(
+  Seq('a'),
+  Seq('b')
+)
 
-**¿El algoritmo comprueba todas las posibilidades?**
+alfabeto = Seq('a', 'b', 'c')
+```
 
-No necesariamente. Solamente comprueba las cadenas hasta encontrar una reconocida por el oráculo. En el peor caso sí puede comprobarlas todas.
+Se generan las siguientes posibilidades:
 
-**¿Qué sucede si encuentra la solución?**
+```text
+aa, ab, ac, ba, bb, bc
+```
 
-La función `buscar` devuelve inmediatamente la secuencia actual y no genera candidatos adicionales.
+Se utiliza `flatMap` porque permite transformar cada elemento y aplanar los resultados en una única secuencia.
 
-**¿Qué sucede si no encuentra una solución?**
+La operación `map` genera las extensiones de cada cadena, mientras que `flatMap` combina todas esas extensiones.
 
-Cuando se agotan las combinaciones, `siguiente` devuelve `None` y se lanza una excepción con el mensaje `"No se encontro solucion"`.
+### Filtrado mediante filter
 
-**¿Cuál es su complejidad temporal?**
+```scala
+.filter(o)
+```
 
-Tiene crecimiento exponencial. Si existen `k` caracteres en el alfabeto y se necesitan `n` posiciones, hay `k^n` candidatos posibles. Considerando el costo de manipular secuencias de longitud `n`, se estima un costo de `O(nk^n)` en el peor caso, suponiendo consultas al oráculo de costo constante.
+Después de generar las posibilidades, se consulta al oráculo para cada una.
 
-## 8. Conclusión
+Solamente se conservan las secuencias para las cuales el oráculo devuelve `true`.
 
-La solución ingenua reconstruye una cadena mediante la generación ordenada y exhaustiva de todas las combinaciones posibles.
+Esto permite descartar candidatos que ya no pueden convertirse en la solución.
 
-Su implementación utiliza secuencias inmutables, recursión, pattern matching y el tipo `Option`.
+La eficacia de esta estrategia depende de que el oráculo reconozca correctamente los prefijos válidos de la cadena original.
 
-La función `siguiente` permite recorrer las combinaciones de manera similar a un contador numérico de base `k`, mientras que `buscar` comprueba cada candidato mediante el oráculo y detiene inmediatamente la ejecución cuando encuentra la solución.
+## 3.4. Función construir
 
-Esta modificación evita almacenar todas las posibilidades y elimina las llamadas recursivas innecesarias que se realizaban después de encontrar una respuesta en la versión anterior.
+```scala
+def construir(k: Int, sc: Seq[Seq[Char]]): Seq[Char] = {
+  if (k == n) {
+    sc.head
+  } else {
+    val siguienteSC = extender(sc)
+    construir(k + 1, siguienteSC)
+  }
+}
+```
 
-Sin embargo, el algoritmo sigue teniendo una complejidad exponencial en el peor caso, por lo que constituye una base para desarrollar soluciones más eficientes.
+Esta función controla las iteraciones de la reconstrucción.
+
+Recibe dos parámetros:
+
+- `k`: longitud actual de las cadenas candidatas.
+- `sc`: colección de candidatos que continúan siendo válidos.
+
+### Caso base
+
+```scala
+if (k == n) {
+  sc.head
+}
+```
+
+Cuando se alcanza la longitud solicitada, se devuelve la primera cadena de la colección.
+
+Esto presupone que existe al menos una solución y que la colección contiene el candidato correcto.
+
+### Caso recursivo
+
+```scala
+val siguienteSC = extender(sc)
+construir(k + 1, siguienteSC)
+```
+
+Si todavía no se alcanza la longitud deseada:
+
+1. Se extienden los candidatos actuales.
+2. Se filtran mediante el oráculo.
+3. Se almacena el resultado en `siguienteSC`.
+4. Se realiza una nueva llamada recursiva aumentando la longitud en uno.
+
+## 3.5. Inicialización
+
+```scala
+construir(0, Seq(Seq.empty[Char]))
+```
+
+La búsqueda comienza con una colección que contiene una única secuencia vacía.
+
+Esto representa el estado inicial, antes de seleccionar cualquier carácter.
+
+En cada iteración se agrega exactamente un carácter a los candidatos.
+
+## 3.6. Ejemplo de funcionamiento
+
+Supongamos:
+
+- Alfabeto: `{a, b, c}`.
+- Longitud: `3`.
+- Cadena original: `abc`.
+
+Suponiendo que el oráculo reconoce exactamente los prefijos válidos de la cadena original:
+
+| Iteración | Candidatos generados | Candidatos conservados |
+|---|---|---|
+| 0 | Secuencia vacía | Secuencia vacía |
+| 1 | a, b, c | a |
+| 2 | aa, ab, ac | ab |
+| 3 | aba, abb, abc | abc |
+
+Al alcanzar la longitud tres, la colección contiene:
+
+```scala
+Seq(Seq('a', 'b', 'c'))
+```
+
+Por tanto:
+
+```scala
+sc.head
+```
+
+devuelve:
+
+```scala
+Seq('a', 'b', 'c')
+```
+
+La cadena ha sido reconstruida.
+
+---
+
+# 4. Comparación entre las soluciones
+
+| Característica | Ingenua | Mejorada |
+|---|---|---|
+| Estrategia | Búsqueda secuencial | Extensión y filtrado |
+| Candidatos | Uno a la vez | Varios simultáneamente |
+| Estructura principal | `Seq[Char]` | `Seq[Seq[Char]]` |
+| Generación | Función `siguiente` | `flatMap` y `map` |
+| Comprobación | Individual | Mediante `filter` |
+| Descarte temprano | No | Sí |
+| Almacenamiento | Un candidato actual | Colección de candidatos |
+| Recursión | Sobre candidatos | Sobre niveles de longitud |
+
+La diferencia fundamental está en cuándo se descartan las posibilidades.
+
+La solución ingenua descarta una cadena cuando alcanza la longitud completa y el oráculo la rechaza.
+
+La solución mejorada descarta una cadena parcial tan pronto como el oráculo indica que no es válida.
+
+---
+
+# 5. Análisis de complejidad de la solución mejorada
+
+Sean:
+
+- `k`: cantidad de caracteres del alfabeto.
+- `n`: longitud de la cadena original.
+
+En el peor caso, si el oráculo acepta todos los prefijos posibles hasta alcanzar la longitud final, la cantidad de candidatos puede crecer como:
+
+\[
+k^n
+\]
+
+Por tanto, la solución mejorada no garantiza una reducción exponencial en todos los casos.
+
+Sin embargo, cuando el oráculo permite descartar tempranamente las secuencias que no son prefijos de la solución, el número de candidatos se reduce considerablemente.
+
+Por ejemplo, si solamente existe un prefijo válido en cada longitud:
+
+- En la primera iteración se generan `k` candidatos.
+- En la segunda se generan otros `k`.
+- En la tercera se generan otros `k`.
+- El proceso continúa hasta alcanzar `n`.
+
+En ese escenario se generan aproximadamente:
+
+\[
+k \cdot n
+\]
+
+candidatos.
+
+La complejidad temporal dependerá, además, del costo de cada consulta al oráculo y de las operaciones sobre las secuencias.
+
+**Importante:** la complejidad anterior es un análisis condicionado al comportamiento del oráculo. No debe presentarse como una garantía universal de la implementación.
+
+## 5.1. Complejidad espacial
+
+La implementación almacena las secuencias candidatas de cada iteración y genera colecciones intermedias mediante `flatMap` y `map`.
+
+Por tanto, su consumo de memoria depende de la cantidad de candidatos que sobreviven al filtrado.
+
+En el caso favorable de un único prefijo válido por longitud, el almacenamiento es reducido.
+
+En el peor caso, puede almacenar una cantidad exponencial de candidatos.
+
+---
+
+# 6. Consideraciones y limitaciones
+
+1. La solución depende de que el oráculo permita descartar correctamente prefijos inválidos.
+2. No utiliza árboles de sufijos ni estructuras de indexación adicionales.
+3. Mantiene una colección de candidatos en lugar de trabajar con una sola cadena.
+4. La operación `filter` evalúa los candidatos de forma estricta sobre una secuencia normal.
+5. El uso de `sc.head` presupone que la colección no está vacía.
+6. Si no existe ningún candidato válido durante una iteración, la implementación actual puede producir una excepción al intentar acceder a `sc.head`.
+7. La solución todavía no implementa paralelismo: `flatMap`, `map` y `filter` trabajan sobre colecciones secuenciales normales.
+
+---
+
+# 7. Preguntas para la sustentación
+
+**¿Cuál es la principal diferencia entre la solución ingenua y la mejorada?**
+
+La solución ingenua genera y comprueba una cadena completa a la vez. La mejorada mantiene varias cadenas candidatas, las extiende y descarta las que no cumplen con el oráculo.
+
+**¿Por qué se utiliza Seq[Seq[Char]]?**
+
+Porque necesitamos almacenar varias cadenas candidatas simultáneamente, y cada una de ellas está representada por una secuencia de caracteres.
+
+**¿Qué hace flatMap?**
+
+Aplica una transformación a cada candidato y combina todos los resultados en una sola secuencia, evitando mantener una colección anidada adicional.
+
+**¿Qué diferencia existe entre map y flatMap?**
+
+`map` transforma cada elemento conservando la estructura resultante. `flatMap` transforma los elementos y aplana las colecciones obtenidas.
+
+**¿Para qué sirve filter(o)?**
+
+Consulta cada candidato con el oráculo y conserva solamente aquellos que devuelven `true`.
+
+**¿Por qué es mejor descartar los candidatos antes de alcanzar la longitud final?**
+
+Porque evita invertir tiempo y recursos en construir cadenas que ya no pueden convertirse en la solución.
+
+**¿Qué representa k en construir?**
+
+Representa la longitud actual de las cadenas candidatas. Aumenta en uno cada vez que se agrega un carácter.
+
+**¿Por qué se utiliza sc.head?**
+
+Porque al alcanzar la longitud deseada se espera que la colección contenga la cadena reconstruida.
+
+**¿La solución mejorada siempre es más rápida?**
+
+No necesariamente. Su rendimiento depende del comportamiento del oráculo. Si este permite descartar muchos candidatos tempranamente, puede ser mucho más eficiente. Si acepta prácticamente todas las secuencias parciales, la ventaja disminuye y el almacenamiento de colecciones puede incluso introducir sobrecostos.
+
+**¿Esta solución ya es paralela?**
+
+No. Aunque trabaja con varios candidatos, utiliza colecciones secuenciales normales. Procesar varios elementos en una colección no significa que se estén ejecutando simultáneamente.
+
+---
+
+# 8. Conclusión
+
+La solución mejorada introduce una estrategia de reconstrucción basada en la generación y filtrado progresivo de candidatos.
+
+Mediante `flatMap` se generan todas las extensiones posibles de las cadenas actuales, mientras que `filter` utiliza el oráculo para descartar aquellas que no cumplen las condiciones necesarias.
+
+Su principal ventaja es la posibilidad de reducir considerablemente el espacio de búsqueda cuando el oráculo permite reconocer prefijos inválidos.
+
+Esta implementación representa un avance respecto a la solución ingenua y constituye una base para desarrollar las siguientes estrategias de optimización del proyecto.
