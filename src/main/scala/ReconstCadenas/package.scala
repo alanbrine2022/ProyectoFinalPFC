@@ -50,16 +50,78 @@ package object ReconstCadenas {
 
     construir(0, Seq(Seq.empty[Char]))
   }
-  /*
-  def reconstruirCadenaTurbo(n:Int, o:Oraculo):Seq[Char] ={
-    //recibe la longitud de la secuencia (n, potencia de 2)
+
+  def reconstruirCadenaTurbo(n: Int, o: Oraculo): Seq[Char] = {
+    def construirSC1(): Seq[Seq[Char]] =
+      alfabeto.map(c => Seq(c)).filter(o)
+    def combinar(sc: Seq[Seq[Char]]): Seq[Seq[Char]] =
+      for {
+        s1 <- sc
+        s2 <- sc
+        s   = s1 ++ s2
+        if o(s)
+      } yield s
+    def iterar(k: Int, sc: Seq[Seq[Char]]): Seq[Char] =
+      if (k >= n)
+        sc.find(s => s.length == n && o(s))
+          .getOrElse(throw new Exception("No se encontro solucion Turbo"))
+      else
+        iterar(k * 2, combinar(sc))
+    iterar(1, construirSC1())
   }
 
-  def reconstruirCadenaTurboMejorada(n:Int, o:Oraculo):Seq[Char] ={
-    //Usa el filtro para ser más rapido
+  def filtrar(sc: Seq[Seq[Char]], k: Int): Seq[Seq[Char]] = {
+    val scSet = sc.toSet
+    for {
+      s1 <- sc
+      s2 <- sc
+      s   = s1 ++ s2
+      if (0 to k).forall { i =>
+        val sub = s.slice(i, i + k)
+        sub.length < k || scSet.contains(sub)
+      }
+    } yield s
   }
 
-  def reconstruirCadenaTurboAcelerada(n:Int, o:Oraculo):Seq[Char] ={
-    //Usa el filtro y arboles de sufijos
-  }*/
+  def reconstruirCadenaTurboMejorada(n: Int, o: Oraculo): Seq[Char] = {
+    def construirSC1(): Seq[Seq[Char]] =
+      alfabeto.map(c => Seq(c)).filter(o)
+    def iterar(k: Int, sc: Seq[Seq[Char]]): Seq[Char] =
+      if (k >= n)
+        sc.find(s => s.length == n && o(s))
+          .getOrElse(throw new Exception("No se encontro solucion TurboMejorada"))
+      else {
+        val candidatos = filtrar(sc, k)
+        val siguiente  = candidatos.filter(o)
+        iterar(k * 2, siguiente)
+      }
+    iterar(1, construirSC1())
+  }
+
+  def reconstruirCadenaTurboAcelerada(n: Int, o: Oraculo): Seq[Char] = {
+    def construirSC1(): Seq[Seq[Char]] =
+      alfabeto.map(c => Seq(c)).filter(o)
+    def filtrarConTrie(sc: Seq[Seq[Char]], k: Int): Seq[Seq[Char]] = {
+      val trie = arbolDeSufijos(sc)
+      for {
+        s1 <- sc
+        s2 <- sc
+        s   = s1 ++ s2
+        if (0 to k).forall { i =>
+          val sub = s.slice(i, i + k)
+          sub.length < k || pertenece(sub, trie)
+        }
+      } yield s
+    }
+    def iterar(k: Int, sc: Seq[Seq[Char]]): Seq[Char] =
+      if (k >= n)
+        sc.find(s => s.length == n && o(s))
+          .getOrElse(throw new Exception("No se encontro solucion TurboAcelerada"))
+      else {
+        val candidatos = filtrarConTrie(sc, k)
+        val siguiente  = candidatos.filter(o)
+        iterar(k * 2, siguiente)
+      }
+    iterar(1, construirSC1())
+  }
 }
