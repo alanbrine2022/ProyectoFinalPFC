@@ -71,11 +71,104 @@ package object ReconstCadenasPar {
     construir(0, Seq(Seq.empty[Char]))
   }
 
-  /*def reconstruirCadenaTurboMejoradoPar(umbral:Int)(n:Int, o:Oraculo):Seq[Char]= {
-    Seq['a']
+  def reconstruirCadenaTurboPar(umbral:Int)(n:Int, o:Oraculo):Seq[Char]= {
+    def construirSC1(): Seq[Seq[Char]] =
+      alfabeto.map(c => Seq(c)).filter(o)
+    def combinar(sc: Seq[Seq[Char]]): Seq[Seq[Char]] = {
+      val candidatas = for {
+        s1 <- sc
+        s2 <- sc
+      } yield s1 ++ s2
+      if (sc.size > umbral) candidatas.par.filter(o).seq.toList
+      else candidatas.filter(o)
+    }
+
+    def iterar(k: Int, sc: Seq[Seq[Char]]): Seq[Char] =
+      if (k >= n)
+        sc.find(s => s.length == n && o(s))
+          .getOrElse(throw new Exception("No se encontro solucion Turbo"))
+      else
+        iterar(k * 2, combinar(sc))
+    iterar(1, construirSC1())
+  }
+
+  def filtrarPar(umbral: Int)(sc: Seq[Seq[Char]], k: Int): Seq[Seq[Char]] = {
+    val scSet = sc.toSet
+
+    def valida(s: Seq[Char]): Boolean = (0 to k).forall { i =>
+      val sub = s.slice(i, i + k)
+      sub.length < k || scSet.contains(sub)
+    }
+
+    if (sc.size > umbral)
+      (for {
+        s1 <- sc.par
+        s2 <- sc
+        s   = s1 ++ s2
+        if valida(s)
+      } yield s).seq.toList
+    else
+      for {
+        s1 <- sc
+        s2 <- sc
+        s   = s1 ++ s2
+        if valida(s)
+      } yield s
+  }
+
+  def reconstruirCadenaTurboMejoradoPar(umbral:Int)(n:Int, o:Oraculo):Seq[Char]= {
+    def construirSC1(): Seq[Seq[Char]] =
+      alfabeto.map(c => Seq(c)).filter(o)
+    def iterar(k: Int, sc: Seq[Seq[Char]]): Seq[Char] =
+      if (k >= n)
+        sc.find(s => s.length == n && o(s))
+          .getOrElse(throw new Exception("No se encontro solucion TurboMejorada"))
+      else {
+        val candidatos = filtrarPar(umbral)(sc, k)
+        val siguiente  =
+          if (sc.size > umbral) candidatos.par.filter(o).seq.toList
+          else candidatos.filter(o)
+        iterar(k * 2, siguiente)
+      }
+    iterar(1, construirSC1())
   }
 
   def reconstruirCadenaTurboAceleradaPar(umbral:Int)(n:Int, o:Oraculo):Seq[Char]= {
-    Seq['a']
-  }*/
+    def construirSC1(): Seq[Seq[Char]] =
+      alfabeto.map(c => Seq(c)).filter(o)
+    def filtrarConTriePar(sc: Seq[Seq[Char]], k: Int): Seq[Seq[Char]] = {
+      val trie = arbolDeSufijos(sc)
+      def valida(s: Seq[Char]): Boolean = (0 to k).forall { i =>
+        val sub = s.slice(i, i + k)
+        sub.length < k || pertenece(sub, trie)
+      }
+      if (sc.size > umbral)
+        (for {
+          s1 <- sc.par
+          s2 <- sc
+          s   = s1 ++ s2
+          if valida(s)
+        } yield s).seq.toList
+      else
+        for {
+          s1 <- sc
+          s2 <- sc
+          s   = s1 ++ s2
+          if valida(s)
+        } yield s
+    }
+
+    def iterar(k: Int, sc: Seq[Seq[Char]]): Seq[Char] =
+      if (k >= n)
+        sc.find(s => s.length == n && o(s))
+          .getOrElse(throw new Exception("No se encontro solucion TurboAcelerada"))
+      else {
+        val candidatos = filtrarConTriePar(sc, k)
+        val siguiente  =
+          if (sc.size > umbral) candidatos.par.filter(o).seq.toList
+          else candidatos.filter(o)
+        iterar(k * 2, siguiente)
+      }
+    iterar(1, construirSC1())
+  }
 }

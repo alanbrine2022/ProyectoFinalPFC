@@ -1,12 +1,12 @@
 import Oraculo._
 import ReconstCadenas._
-import ReconstCadenasPar.reconstruirCadenaMejoradoPar
+import ReconstCadenasPar.{reconstruirCadenaMejoradoPar, reconstruirCadenaTurboMejoradoPar}
 import org.scalameter.{Key, Warmer, config}
 
 import scala.util.Random
 
 val random = new Random()
-
+/*
 def secAlAzar(long:Int, s:Seq[Char]): Seq[Char] = {
   //Crea una secuencia de long caracteres del alfabeto,
   // escogidos de forma aleatoria, terminando en s
@@ -16,8 +16,10 @@ def secAlAzar(long:Int, s:Seq[Char]): Seq[Char] = {
     secAlAzar(long,alfabeto(indiceAzar)+:s)
   }
 }
-val costoOraculo = 1
+*/
 
+val costoOraculo = 1
+/*
 val sec1=Seq('a', 'c', 'c', 'a')
 val sec2 = Seq('a', 'c', 'g', 'c', 'a')
 val sec3=secAlAzar(10,Seq())
@@ -277,40 +279,6 @@ pruebasTurboAcelerada(ss1_16)
 pruebasTurboAcelerada(ss2_1024)
 pruebasTurboAcelerada(ss2_2048)
 pruebasTurboAcelerada(ss2_4096)
-
-//PRUEBAS PARA LAS VERSIONES PARALELAS
-/*Pruebas funcionales Mejorado
-def secAlAzar(long: Int, s: Seq[Char]): Seq[Char] =
-  if (s.length == long) s
-  else secAlAzar(long, alfabeto(random.nextInt(4)) +: s)
-
-//val sec = secAlAzar(8, Seq())
-//val o = crearOraculo(1)(sec)
-*/
-//reconstruirCadenaMejorado(8, o) == reconstruirCadenaMejoradoPar(8)(8, o)
-//reconstruirCadenaMejoradoPar(1)(8, o)      // casi siempre paralelo
-//reconstruirCadenaMejoradoPar(100000)(8, o) // siempre secuencial
-
-/*val sec = Seq('t','c','a','t','c','g','a','t')
-val o = crearOraculo(1)(sec)
-println(sec.length)
-println(reconstruirCadenaMejorado(sec.length, o))
-println(reconstruirCadenaMejoradoPar(8)(sec.length, o))
-println(o(Seq('t','c')))   // debe ser true
-println(o(Seq('g','g')))   // debe ser false
-*/
-// Prueba funcional: las tres deben dar la misma cadena
-/*val sec = Seq('a', 'c', 'g', 't', 't', 'a')
-val o = crearOraculo(costoOraculo)(sec)
-
-reconstruirCadenaIngenuo(sec.length, o)
-reconstruirCadenaIngenuoPar(16)(sec.length, o)
-reconstruirCadenaIngenuoPar(1)(sec.length, o)
-
-// Prueba con una secuencia aleatoria de longitud 8
-val s8 = secAlAzar(8, Seq())
-val o8 = crearOraculo(costoOraculo)(s8)
-reconstruirCadenaIngenuo(8, o8) == reconstruirCadenaIngenuoPar(64)(8, o8)
 */
 /*
 //Pruebas con ScalaMeter para reconstruirCadenaIngenuo
@@ -403,7 +371,7 @@ def secMejorado(n: Int): Seq[Char] = {
   r.nextInt(4)                                   // descarta el primer valor
   for (_ <- 0 until n) yield alfabeto(r.nextInt(alfabeto.length))
 }
-
+/*
 //Se imprimen las cadenas generadas:
 for (n <- Seq( 4, 8, 16, 32, 64))
   println(s"n=$n: ${secMejorado(n).mkString}")
@@ -447,5 +415,79 @@ imprimirM("Mejorado (M1a)",
 
 //imprimirM("Mejorado (M1d)", tablaMejorado(Seq(32), Seq(128, 256, 512), secMejorado))   // ~2 min
 //imprimirM("Mejorado (M1e)", tablaMejorado(Seq(64), Seq(128, 256, 512), secMejorado)) // ~6 min
+*/
+// =====================================================================
+// GENERACIÓN DE DATOS PARA TURBO, TURBOMEJORADA Y TURBOACELERADA
+// =====================================================================
+type Fila = (Int, Int, Double, Double, Double)
 
+// (2) Filas de la tabla: for que recorre n y umbral.
+//     - n debe ser potencia de 2 (exigencia de las versiones Turbo).
+//     - Para cada n se crea UN oráculo y se mide UNA vez la secuencial
+//       (no depende del umbral).
+//     - Para cada umbral se mide la paralela sobre el MISMO oráculo.
+//     - Cada fila: (n, umbral, t_seq ms, t_par ms, speedup = t_seq / t_par).
+def tablaTurbo(
+                seqF: (Int, Oraculo) => Seq[Char],
+                parF: Int => (Int, Oraculo) => Seq[Char],
+                ns: Seq[Int], umbrales: Seq[Int]): Seq[Fila] = for {
+  n      <- ns
+  o      = crearOraculo(costoOraculo)(secMejorado(n))
+  tSeq   = (cfg measure { seqF(n, o) }).value
+  umbral <- umbrales
+  tPar   = (cfg measure { parF(umbral)(n, o) }).value
+} yield (n, umbral, tSeq, tPar, tSeq / tPar)
 
+def imprimirT(titulo: String, filas: Seq[Fila]): Unit = {
+  println(s"\n=== $titulo ===")
+  println("| n | umbral | seq (ms) | par (ms) | speedup |")
+  println("|---|--------|----------|----------|---------|")
+  filas.foreach { case (n, u, ts, tp, sp) =>
+    println(f"| $n%d | $u%d | $ts%.1f | $tp%.1f | $sp%.2f |")
+  }
+}
+
+// Cadenas usadas (se imprimen para dejar constancia en el informe)
+for (n <- Seq(8, 16, 32, 64)) println(s"n=$n: ${secMejorado(n).mkString}")
+
+// Turbo
+//imprimirT("Turbo (T1)",
+//tablaTurbo(reconstruirCadenaTurbo, reconstruirCadenaTurboPar _, Seq(8, 16), Seq(1, 4, 16, 64)))
+
+// TurboMejorada
+//imprimirT("TurboMejorada (TM1)",
+//tablaTurbo(reconstruirCadenaTurboMejorada, reconstruirCadenaTurboMejoradoPar _, Seq(8, 16), Seq(1, 4, 16, 64)))
+
+// TurboAcelerada
+//imprimirT("TurboAcelerada (TA1)",
+//tablaTurbo(reconstruirCadenaTurboAcelerada, reconstruirCadenaTurboAceleradaPar _, Seq(8, 16), Seq(1, 4, 16, 64)))
+
+// Después, n mayores (una tanda por n):
+//imprimirT("Turbo (T2)", tablaTurbo(reconstruirCadenaTurbo, reconstruirCadenaTurboPar _, Seq(32), Seq(1, 4, 16, 64)))
+
+// ---------- n = 32: las dos rápidas ----------
+// TM2
+imprimirT("TurboMejorada (TM2)",
+  tablaTurbo(reconstruirCadenaTurboMejorada, reconstruirCadenaTurboMejoradoPar _, Seq(32), Seq(1, 4, 16)))
+
+// TA2
+//imprimirT("TurboAcelerada (TA2)",
+//tablaTurbo(reconstruirCadenaTurboAcelerada, reconstruirCadenaTurboAceleradaPar _, Seq(32), Seq(1, 4, 16)))
+
+// ---------- n = 32: Turbo----------
+// T2 (tiempo incierto: mide primero solo Seq(1))
+//imprimirT("Turbo (T2)",
+//tablaTurbo(reconstruirCadenaTurbo, reconstruirCadenaTurboPar _, Seq(32), Seq(1, 4)))
+
+// ---------- n = 16: umbrales intermedios (dónde se apaga el paralelismo) ----------
+// TU1 (~1 min cada una)
+// imprimirT("Turbo (TU1)",
+//   tablaTurbo(reconstruirCadenaTurbo, reconstruirCadenaTurboPar _, Seq(16), Seq(2, 8)))
+// imprimirT("TurboMejorada (TU2)",
+//   tablaTurbo(reconstruirCadenaTurboMejorada, reconstruirCadenaTurboMejoradoPar _, Seq(16), Seq(2, 8)))
+// imprimirT("TurboAcelerada (TU3)",
+//   tablaTurbo(reconstruirCadenaTurboAcelerada, reconstruirCadenaTurboAceleradaPar _, Seq(16), Seq(2, 8)))
+
+// ---------- n = 64 ----------
+// imprimirT("TurboMejorada (TM3)",
+//   tablaTurbo(reconstruirCadenaTurboMejorada, reconstruirCadenaTurboMejoradoPar _, Seq(64), Seq(1, 4)))
