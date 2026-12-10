@@ -352,17 +352,6 @@ for {
 //imprimir("Ingenuo, aleatoria c",
   //tablaIngenuo(Seq(4, 5, 6), Seq(4, 64, 1024), conPrefijo('c')))
 
-// Aleatoria con prefijo a
-//imprimir("Ingenuo, aleatoria a",
-//tablaIngenuo(Seq(4, 5, 6), Seq(4, 64, 1024), conPrefijo('a')))
-
-// Aleatoria con prefijo g
-//imprimir("Ingenuo, aleatoria g",
-//tablaIngenuo(Seq(4, 5, 6), Seq(4, 64, 1024), conPrefijo('g')))
-
-// Aleatoria con prefijo g
-//imprimir("Ingenuo, aleatoria t",
-//tablaIngenuo(Seq(4, 5, 6), Seq(4, 64, 1024), conPrefijo('g')))
 */
 //Pruebas con ScalaMeter para reconstruirCadenaMejoradoPar
 // ---------- Generadores de cadenas secretas ----------
@@ -404,17 +393,12 @@ def imprimirM(titulo: String, filas: Seq[(Int, String, Int, Double, Double, Doub
 // ---------- Dejar descomentada UNA sola por ejecución ----------
 // Tabla 1a: n pequeños
 imprimirM("Mejorado (M1a)",
-  tablaMejorado(Seq(4, 8, 16, 32), Seq(1, 4, 16, 64), secMejorado))
-
-//imprimirM("Mejorado (M1b)",
-//tablaMejorado(Seq(4, 8, 16), Seq(128, 256, 512), secMejorado))
+  tablaMejorado(Seq(8, 16, 32), Seq(1, 4, 16, 64), secMejorado))
 
 // Tabla 1b: n medianos
 //imprimirM("Mejorado (M1c)",
 //tablaMejorado(Seq(64), Seq(1, 4, 16, 64), secMejorado))
 
-//imprimirM("Mejorado (M1d)", tablaMejorado(Seq(32), Seq(128, 256, 512), secMejorado))   // ~2 min
-//imprimirM("Mejorado (M1e)", tablaMejorado(Seq(64), Seq(128, 256, 512), secMejorado)) // ~6 min
 */
 // =====================================================================
 // GENERACIÓN DE DATOS PARA TURBO, TURBOMEJORADA Y TURBOACELERADA
@@ -456,14 +440,14 @@ for (n <- Seq(8, 16, 32, 64)) println(s"n=$n: ${secMejorado(n).mkString}")
 
 // TurboMejorada
 //imprimirT("TurboMejorada (TM1)",
-//tablaTurbo(reconstruirCadenaTurboMejorada, reconstruirCadenaTurboMejoradoPar _, Seq(8, 16), Seq(1, 4, 16, 64)))
+//tablaTurbo(reconstruirCadenaTurboMejorada, reconstruirCadenaTurboMejoradoPar _, Seq(8, 16), Seq(1, 4, 16)))
 
 // TurboAcelerada
 //imprimirT("TurboAcelerada (TA1)",
 //tablaTurbo(reconstruirCadenaTurboAcelerada, reconstruirCadenaTurboAceleradaPar _, Seq(8, 16), Seq(1, 4, 16, 64)))
 
 // Después, n mayores (una tanda por n):
-//imprimirT("Turbo (T2)", tablaTurbo(reconstruirCadenaTurbo, reconstruirCadenaTurboPar _, Seq(32), Seq(1, 4, 16, 64)))
+//imprimirT("Turbo (T2)", tablaTurbo(reconstruirCadenaTurbo, reconstruirCadenaTurboPar _, Seq(32), Seq(1, 4, 16)))
 
 // ---------- n = 32: las dos rápidas ----------
 // TM2
@@ -479,15 +463,38 @@ imprimirT("TurboMejorada (TM2)",
 //imprimirT("Turbo (T2)",
 //tablaTurbo(reconstruirCadenaTurbo, reconstruirCadenaTurboPar _, Seq(32), Seq(1, 4)))
 
-// ---------- n = 16: umbrales intermedios (dónde se apaga el paralelismo) ----------
-// TU1 (~1 min cada una)
-// imprimirT("Turbo (TU1)",
-//   tablaTurbo(reconstruirCadenaTurbo, reconstruirCadenaTurboPar _, Seq(16), Seq(2, 8)))
-// imprimirT("TurboMejorada (TU2)",
-//   tablaTurbo(reconstruirCadenaTurboMejorada, reconstruirCadenaTurboMejoradoPar _, Seq(16), Seq(2, 8)))
-// imprimirT("TurboAcelerada (TU3)",
-//   tablaTurbo(reconstruirCadenaTurboAcelerada, reconstruirCadenaTurboAceleradaPar _, Seq(16), Seq(2, 8)))
 
-// ---------- n = 64 ----------
-// imprimirT("TurboMejorada (TM3)",
-//   tablaTurbo(reconstruirCadenaTurboMejorada, reconstruirCadenaTurboMejoradoPar _, Seq(64), Seq(1, 4)))
+
+/*
+// Tamaño de SC por nivel en Turbo (n potencia de 2)
+def tamanosSCTurbo(n: Int, o: Oraculo): Seq[(Int, Int)] = {
+  def paso(k: Int, sc: Seq[Seq[Char]]): Seq[(Int, Int)] =
+    if (k >= n) Seq((k, sc.size))
+    else {
+      val sig = (for { s1 <- sc; s2 <- sc } yield s1 ++ s2).filter(o)
+      (k, sc.size) +: paso(k * 2, sig)
+    }
+  paso(1, alfabeto.map(c => Seq(c)).filter(o))
+}
+
+for (n <- Seq(8, 16, 32))
+  println(s"n=$n: " + tamanosSCTurbo(n, crearOraculo(1)(secMejorado(n)))
+    .map { case (k, t) => s"k=$k:|SC|=$t" }.mkString("  "))
+*/
+// Para cada nivel k: (k, |SC| de entrada, candidatas = 4·|SC|)
+def candidatasMejorado(n: Int, o: Oraculo): Seq[(Int, Int, Int)] = {
+  @annotation.tailrec
+  def paso(k: Int, sc: Seq[Seq[Char]], acc: Seq[(Int, Int, Int)]): Seq[(Int, Int, Int)] =
+    if (k == n) acc
+    else {
+      val candidatas = sc.flatMap(s => alfabeto.map(c => s :+ c))
+      val validas = candidatas.filter(o)
+      paso(k + 1, validas, acc :+ ((k, sc.size, candidatas.size)))
+    }
+  paso(0, Seq(Seq.empty[Char]), Seq())
+}
+for (n <- Seq(4, 8, 16, 32, 64)) {
+  val filas = candidatasMejorado(n, crearOraculo(1)(secMejorado(n)))
+  println(s"n=$n: máximo de candidatas = ${filas.map(_._3).max}")
+  println("   " + filas.map { case (k, sc, c) => s"k=$k:|SC|=$sc,cand=$c" }.mkString("  "))
+}
